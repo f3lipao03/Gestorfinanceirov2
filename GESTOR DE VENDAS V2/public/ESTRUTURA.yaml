@@ -1,0 +1,15 @@
+/ (Sua pasta principal do projeto)
+|-- index.html
+|-- js/
+    |-- main.js
+    |-- config/
+    |   |-- firebase.js
+    |-- services/
+    |   |-- auth.js
+    |   |-- store.js
+    |-- modules/
+    |   |-- vendas.js
+    |-- utils/
+        |-- ui.js
+        |-- formatters.js
+        |-- pdfGenerator.js

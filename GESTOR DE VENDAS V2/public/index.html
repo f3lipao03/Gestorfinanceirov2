@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Negócio App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- Chart.js for charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- jsPDF for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        // Gerenciamento do Tema (Claro/Escuro)
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .modal { display: none; }
+        .modal.flex { display: flex; }
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .nav-link.active {
+            background-color: #eef2ff; /* indigo-50 */
+            color: #4f46e5; /* indigo-600 */
+        }
+        .dark .nav-link.active {
+            background-color: #3730a3; /* indigo-800 */
+            color: #e0e7ff; /* indigo-200 */
+        }
+        .toast {
+            animation: fadeIn 0.5s, fadeOut 0.5s 3.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        /* Toggle Switch Styles */
+        .toggle-label::after {
+            content: '';
+            position: absolute;
+            background-color: white;
+            border-radius: 9999px;
+            transition: transform 0.2s ease-in-out;
+        }
+        .toggle-label.w-12::after { /* For Calculadora */
+             top: 0.25rem; left: 0.25rem; width: 1rem; height: 1rem;
+        }
+        .toggle-label.w-10::after { /* For Pedidos */
+            top: 0.25rem; left: 0.25rem; width: 0.75rem; height: 0.75rem;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #4f46e5; /* indigo-600 */
+        }
+        .toggle-checkbox:checked + .toggle-label.w-12::after {
+            transform: translateX(1.5rem);
+        }
+        .toggle-checkbox:checked + .toggle-label.w-10::after {
+            transform: translateX(1.25rem);
+        }
+
+        /* Styles for pedido lists */
+        #orderable-product-list .variations-container,
+        #past-orders-section .variations-container {
+            display: none;
+        }
+        #orderable-product-list .group-header.open + .variations-container,
+        #past-orders-section .group-header.open + .variations-container {
+            display: block;
+        }
+        #orderable-product-list .group-header-icon,
+        #past-orders-section .group-header-icon {
+            transition: transform 0.3s;
+        }
+        #orderable-product-list .group-header.open .group-header-icon,
+        #past-orders-section .group-header.open .group-header-icon {
+            transform: rotate(180deg);
+        }
+        #past-orders-section .is-editing {
+            border-color: #f97316; /* orange-500 */
+            box-shadow: 0 0 0 2px #f97316;
+        }
+
+        /* --- CALENDAR STYLES --- */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+        .calendar-header {
+            text-align: center;
+            font-weight: 600;
+            color: #9ca3af;
+            padding-bottom: 8px;
+            font-size: 0.875rem;
+        }
+        .calendar-day {
+            background-color: #374151;
+            border-radius: 8px;
+            padding: 8px;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #d1d5db;
+            border: 1px solid #4b5563;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .calendar-day.other-month {
+            background-color: #1f2937;
+            color: #4b5563;
+        }
+        .calendar-day.has-profit {
+             border-color: #10b981;
+             background-color: rgba(16, 185, 129, 0.1);
+        }
+        .calendar-day.has-loss {
+            border-color: #ef4444;
+             background-color: rgba(239, 68, 68, 0.1);
+        }
+        .calendar-day-number {
+            font-weight: bold;
+            text-align: left;
+        }
+        .calendar-day-data {
+            text-align: right;
+            line-height: 1.2;
+        }
+        .calendar-profit {
+            font-weight: 600;
+            color: #6ee7b7;
+            font-size: 0.8rem;
+        }
+         .calendar-loss {
+            font-weight: 600;
+            color: #fca5a5;
+             font-size: 0.8rem;
+        }
+        .calendar-items {
+            color: #9ca3af;
+        }
+        .rotate-180 {
+            transform: rotate(180deg);
+        }
+         /* --- NF-e VALIDATOR STYLES --- */
+        #drop-zone {
+            border: 2px dashed #4b5563;
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+        #drop-zone.drag-over {
+            border-color: #4f46e5;
+            background-color: #374151;
+        }
+        .nfe-details {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease-out, padding 0.4s ease-out, opacity 0.2s ease-out;
+        }
+        .nfe-details.open {
+            max-height: 500px; /* Adjust as needed */
+        }
+        .nfe-group-icon, .nfe-item-icon {
+            transition: transform 0.3s ease;
+        }
+        .nfe-group-header.open .nfe-group-icon, .nfe-item-header.open .nfe-item-icon {
+            transform: rotate(180deg);
+        }
+        
+        .log-success { color: #22c55e; } /* green-500 */
+        .log-error { color: #ef4444; } /* red-500 */
+        .log-info { color: #3b82f6; } /* blue-500 */
+        .log-warn { color: #f59e0b; } /* amber-500 */
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-slate-800 dark:text-slate-200">
+
+    <!-- Container para os Toasts -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[100] space-y-2"></div>
+
+    <!-- Tela de Autenticação -->
+    <div id="auth-container" class="fixed inset-0 bg-gray-900 z-50 flex items-center justify-center p-4">
+         <div class="w-full max-w-md text-center">
+            <i class="fas fa-cogs text-5xl text-indigo-500 mb-4"></i>
+            <h1 class="text-4xl font-bold text-white mb-8">Meu Negócio App</h1>
+            <!-- Login Form -->
+            <div id="login-form-container">
+                <form id="login-form" class="bg-gray-800 p-8 rounded-xl shadow-2xl space-y-6">
+                    <h2 class="text-center text-2xl font-bold text-white">Acessar Conta</h2>
+                    <input type="email" id="login-email" placeholder="Email" class="w-full p-3 border rounded-lg bg-gray-700 border-gray-600 text-white" required>
+                    <input type="password" id="login-password" placeholder="Senha" class="w-full p-3 border rounded-lg bg-gray-700 border-gray-600 text-white" required>
+                    <p id="login-error" class="text-red-500 text-sm hidden"></p>
+                    <button type="submit" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-md">Entrar</button>
+                    <p class="text-sm text-center text-gray-400">Não tem uma conta? <button type="button" id="show-register" class="font-medium text-indigo-400 hover:text-indigo-300">Registe-se</button></p>
+                </form>
+            </div>
+            <!-- Register Form -->
+            <div id="register-form-container" class="hidden">
+                <form id="register-form" class="bg-gray-800 p-8 rounded-xl shadow-2xl space-y-6">
+                    <h2 class="text-center text-2xl font-bold text-white">Criar Conta</h2>
+                    <input type="email" id="register-email" placeholder="Email" class="w-full p-3 border rounded-lg bg-gray-700 border-gray-600 text-white" required>
+                    <input type="password" id="register-password" placeholder="Senha (mínimo 6 caracteres)" class="w-full p-3 border rounded-lg bg-gray-700 border-gray-600 text-white" required>
+                    <p id="register-error" class="text-red-500 text-sm hidden"></p>
+                    <button type="submit" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-md">Criar Conta</button>
+                    <p class="text-sm text-center text-gray-400">Já tem uma conta? <button type="button" id="show-login" class="font-medium text-indigo-400 hover:text-indigo-300">Aceder</button></p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container Principal do App -->
+    <div id="app-container" class="hidden h-screen">
+        <div class="flex h-full w-full">
+            <!-- Sidebar -->
+            <aside class="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
+                <div class="h-28 border-b border-gray-200 dark:border-gray-700 p-4">
+                    <div class="flex items-center">
+                        <div id="logo-container" class="relative group cursor-pointer">
+                            <img id="business-logo" src="https://placehold.co/48x48/e2e8f0/475569?text=Logo" class="w-12 h-12 rounded-md object-cover">
+                            <div class="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-pencil-alt text-white"></i>
+                            </div>
+                        </div>
+                        <div class="flex-1 ml-3 flex items-center justify-between">
+                            <h1 id="business-name" contenteditable="true" class="text-xl font-bold text-slate-800 dark:text-white" title="Clique para editar">Meu Negócio</h1>
+                            <button id="edit-company-info-btn" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Editar Informações da Empresa">
+                                <i class="fas fa-cog"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="user-email" class="text-xs text-slate-500 dark:text-gray-400 mt-2 truncate"></p>
+                </div>
+                <nav class="flex-1 p-4 space-y-2">
+                    <a href="#" class="nav-link active flex items-center p-3 rounded-lg" data-target="insights"><i class="fas fa-lightbulb fa-fw mr-4"></i><span class="font-semibold">Insights</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="vendas"><i class="fas fa-shopping-cart fa-fw mr-4"></i><span class="font-semibold">Vendas</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="produtos"><i class="fas fa-box fa-fw mr-4"></i><span class="font-semibold">Produtos</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="pedidos"><i class="fas fa-receipt fa-fw mr-4"></i><span class="font-semibold">Pedidos</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="custos"><i class="fas fa-wallet fa-fw mr-4"></i><span class="font-semibold">Custos</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="nfe-contador"><i class="fas fa-file-invoice-dollar fa-fw mr-4"></i><span class="font-semibold">Contador NF-e</span></a>
+                    <a href="#" class="nav-link flex items-center p-3 rounded-lg" data-target="calculadora"><i class="fas fa-calculator fa-fw mr-4"></i><span class="font-semibold">Calculadora</span></a>
+                </nav>
+                <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                     <button id="logout-btn" class="w-full flex items-center p-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-gray-700">
+                        <i class="fas fa-sign-out-alt fa-fw mr-4"></i><span class="font-semibold">Sair</span>
+                    </button>
+                    <button id="theme-toggle" class="w-full flex items-center p-2.5 mt-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-gray-700">
+                        <i class="fas fa-sun fa-fw mr-4 dark:hidden"></i>
+                        <i class="fas fa-moon fa-fw mr-4 hidden dark:inline-block"></i>
+                        <span class="font-semibold">Alternar Tema</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 overflow-y-auto">
+                <!-- Vendas -->
+                <div id="vendas" class="page-content hidden flex flex-wrap lg:flex-nowrap h-full">
+                    
+                    <!-- Coluna da Esquerda: Resumo e Formulário -->
+                    <aside class="w-full lg:w-96 bg-white dark:bg-gray-800 p-6 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 overflow-y-auto">
+                        <!-- Resumo Financeiro -->
+                        <div class="mb-8">
+                            <h3 class="text-lg font-bold mb-4">Resumo Financeiro</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center p-3 bg-green-100 dark:bg-green-800/50 rounded-lg">
+                                    <div class="text-green-600 dark:text-green-400"><i class="fas fa-dollar-sign fa-2x"></i></div>
+                                    <div class="ml-4">
+                                        <p class="text-sm text-green-800 dark:text-green-300">Receita Bruta</p>
+                                        <p id="summary-revenue" class="text-xl font-bold text-green-900 dark:text-green-200">R$ 0,00</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center p-3 bg-blue-100 dark:bg-blue-800/50 rounded-lg">
+                                    <div class="text-blue-600 dark:text-blue-400"><i class="fas fa-chart-line fa-2x"></i></div>
+                                    <div class="ml-4">
+                                        <p class="text-sm text-blue-800 dark:text-blue-300">Lucro Líquido</p>
+                                        <p id="summary-profit" class="text-xl font-bold text-blue-900 dark:text-blue-200">R$ 0,00</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center p-3 bg-red-100 dark:bg-red-800/50 rounded-lg">
+                                    <div class="text-red-600 dark:text-red-400"><i class="fas fa-tags fa-2x"></i></div>
+                                    <div class="ml-4">
+                                        <p class="text-sm text-red-800 dark:text-red-300">Custos Totais</p>
+                                        <p id="summary-costs" class="text-xl font-bold text-red-900 dark:text-red-200">R$ 0,00</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center p-3 bg-yellow-100 dark:bg-yellow-800/50 rounded-lg">
+                                    <div class="text-yellow-600 dark:text-yellow-400"><i class="fas fa-shopping-cart fa-2x"></i></div>
+                                    <div class="ml-4">
+                                        <p class="text-sm text-yellow-800 dark:text-yellow-300">Vendas Realizadas</p>
+                                        <p id="summary-sales-count" class="text-xl font-bold text-yellow-900 dark:text-yellow-200">0</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Formulário de Nova Venda -->
+                        <div>
+                             <h3 class="text-lg font-bold mb-4 flex justify-between items-center">
+                                <span>Adicionar Nova Venda</span>
+                                <button id="sales-settings-btn" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Configurações de Vendas">
+                                    <i class="fas fa-cog"></i>
+                                </button>
+                            </h3>
+                            <form id="add-sale-form" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-1 flex justify-between items-center">
+                                        <span>Item Selecionado: <span id="selected-product-name" class="font-semibold text-indigo-600 dark:text-indigo-400">Nenhum</span></span>
+                                        <button type="button" id="clear-selected-product-btn" class="hidden text-xs font-semibold text-red-500 hover:text-red-400">LIMPAR</button>
+                                    </label>
+                                    <div class="relative">
+                                        <input id="product-search-input" type="text" placeholder="Pesquisar produto..." autocomplete="off" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                                        <div id="product-search-results" class="absolute z-10 w-full mt-1 bg-gray-800 border border-gray-700 rounded-md shadow-lg max-h-60 overflow-y-auto hidden"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label for="sale-platform" class="block text-sm font-medium mb-1">Plataforma de Venda</label>
+                                    <select id="sale-platform" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                                        <option value="">Selecione...</option>
+                                        <!-- Populado via JS -->
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-4">
+                                    <div class="col-span-1">
+                                        <label for="sale-quantity" class="block text-sm font-medium mb-1">Qtd.</label>
+                                        <input id="sale-quantity" type="number" value="1" min="1" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                                    </div>
+                                    <div class="col-span-1">
+                                        <label for="sale-fixed-fee" class="block text-sm font-medium mb-1">Taxa Fixa (R$)</label>
+                                        <input id="sale-fixed-fee" type="number" step="0.01" placeholder="4,00" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                                    </div>
+                                    <div class="col-span-1">
+                                        <label for="sale-discount-percentage" class="block text-sm font-medium mb-1">Desc. (%)</label>
+                                        <input id="sale-discount-percentage" type="number" step="0.01" placeholder="Ex: 5" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                                    </div>
+                                </div>
+                                <p id="tax-info-text" class="text-xs text-slate-500 dark:text-gray-400 text-center">ICMS de 0% é automático.</p>
+                                 <button type="submit" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-md flex items-center justify-center">
+                                    Registar Venda
+                                </button>
+                            </form>
+                        </div>
+                    </aside>
+
+                    <!-- Coluna da Direita: Tabela de Vendas -->
+                    <div class="flex-1 p-6 md:p-10 overflow-y-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-3xl font-bold">Vendas Registadas</h2>
+                             <!-- Filter Dropdown -->
+                            <div class="relative">
+                                <button id="sales-filter-btn" class="bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-slate-700 dark:text-slate-200 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 flex items-center w-40 justify-center">
+                                    <i class="fas fa-filter mr-2"></i>
+                                    <span id="sales-filter-label" class="flex-1 text-left">Hoje</span>
+                                    <i class="fas fa-chevron-down ml-2 text-xs"></i>
+                                </button>
+                                <div id="sales-filter-dropdown" class="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 hidden">
+                                    <a href="#" class="sales-filter-option block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-period="all">Todos</a>
+                                    <a href="#" class="sales-filter-option block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-period="today">Hoje</a>
+                                    <a href="#" class="sales-filter-option block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-period="this_month">Este Mês</a>
+                                    <a href="#" class="sales-filter-option block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-period="last_month">Mês Anterior</a>
+                                    <a href="#" class="sales-filter-option block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-period="this_year">Este Ano</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-gray-50 dark:bg-gray-700/50 text-xs text-gray-700 dark:text-gray-300 uppercase">
+                                     <tr>
+                                        <th class="p-3">Produto</th>
+                                        <th class="p-3 text-center">Qtd</th>
+                                        <th class="p-3 text-right">Venda Total</th>
+                                        <th class="p-3 text-right">Custo Venda</th>
+                                        <th class="p-3 text-right">Imposto (IPI)</th>
+                                        <th class="p-3 text-right">Imposto (ICMS)</th>
+                                        <th class="p-3 text-right">Desconto</th>
+                                        <th class="p-3 text-right">Taxa Plat.</th>
+                                        <th class="p-3 text-right">Recebido</th>
+                                        <th class="p-3 text-right">Lucro Venda</th>
+                                        <th class="p-3 text-center">Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sales-table-body">
+                                    <!-- Linhas de vendas serão inseridas aqui -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Produtos -->
+                <div id="produtos" class="page-content hidden flex flex-wrap lg:flex-nowrap h-full">
+                    <aside class="w-full lg:w-96 bg-white dark:bg-gray-800 p-6 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 overflow-y-auto">
+                        <form id="product-form" class="space-y-4">
+                            <h3 id="product-form-title" class="text-lg font-bold mb-4 flex justify-between items-center">
+                                <span>Adicionar Novo Produto</span>
+                                <button id="product-settings-btn" type="button" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Configurações de Impostos">
+                                    <i class="fas fa-cog"></i>
+                                </button>
+                            </h3>
+                            <input type="hidden" id="product-id">
+                            <div>
+                                <label for="product-name" class="block text-sm font-medium mb-1">Nome do Produto</label>
+                                <input id="product-name" type="text" placeholder="Nome do Produto" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <div>
+                                <label for="product-cost-price" class="block text-sm font-medium mb-1">Preço de Custo (sem IPI)</label>
+                                <input id="product-cost-price" type="number" step="0.01" placeholder="Ex: 50.00" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                             <div class="grid grid-cols-2 gap-4">
+                                 <p class="text-sm font-medium text-gray-400">IPI: <span id="ipi-percent-display" class="font-bold text-gray-200">0.00</span>%</p>
+                                 <p class="text-sm font-medium text-gray-400">ICMS: <span id="icms-percent-display" class="font-bold text-gray-200">0.00</span>%</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="product-margin" class="block text-sm font-medium mb-1">Margem (%)</label>
+                                    <input id="product-margin" type="number" step="0.01" placeholder="Ex: 100" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                                </div>
+                                <div>
+                                    <label for="product-sale-price" class="block text-sm font-medium mb-1">Preço Venda (R$)</label>
+                                    <input id="product-sale-price" type="number" step="0.01" placeholder="Preço calculado" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="product-supplier" class="block text-sm font-medium mb-1">Fornecedor</label>
+                                <div class="flex gap-2">
+                                    <select id="product-supplier" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                                        <option value="">Selecione...</option>
+                                    </select>
+                                    <button id="manage-suppliers-btn" type="button" class="p-2 bg-indigo-500 text-white rounded hover:bg-indigo-600"><i class="fas fa-plus"></i></button>
+                                </div>
+                            </div>
+
+                            <button id="manage-variations-btn" type="button" class="w-full py-2 px-4 border-2 border-dashed border-gray-400 dark:border-gray-500 text-gray-500 dark:text-gray-400 font-semibold rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                                Gerir Variações (Cores, SKUs)
+                            </button>
+                            <input id="product-stock-display" type="text" class="w-full p-2 text-center border-none rounded bg-gray-100 dark:bg-gray-700" value="Estoque Total: 0" readonly>
+                            
+                            <div class="flex flex-col gap-2 pt-2">
+                                <button id="save-product-btn" type="submit" class="w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow-md flex items-center justify-center text-lg">
+                                    Adicionar ao Estoque
+                                </button>
+                                <button id="cancel-edit-btn" type="button" class="w-full py-2 px-4 bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 font-semibold rounded-lg hidden">
+                                    Cancelar Edição
+                                </button>
+                            </div>
+                        </form>
+                    </aside>
+                    <div class="flex-1 p-6 md:p-10 overflow-y-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-3xl font-bold">Produtos em Estoque (<span id="product-count">0</span> tipos)</h2>
+                            <div class="flex items-center gap-4">
+                                <input id="search-product-input" type="text" placeholder="Pesquisar Produtos..." class="w-64 p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                                <button id="export-products-btn" class="bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-slate-700 dark:text-slate-200 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 flex items-center">
+                                    <i class="fas fa-file-export mr-2"></i>Exportar
+                                </button>
+                                <button id="import-products-btn" class="bg-green-600 text-white font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-green-700 flex items-center">
+                                    <i class="fas fa-file-import mr-2"></i>Importar
+                                </button>
+                                <button class="bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-slate-700 dark:text-slate-200 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600">
+                                    <i class="fas fa-filter mr-2"></i>Filtros
+                                </button>
+                            </div>
+                        </div>
+                        <div id="products-list-container" class="space-y-4">
+                            <!-- Cards de produtos serão inseridos aqui -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pedidos a Fornecedores -->
+                <div id="pedidos" class="page-content hidden flex h-full bg-gray-900 text-gray-300">
+                    <!-- Coluna da Esquerda: Montar Pedido -->
+                    <div id="order-creation-panel" class="w-1/2 p-6 flex flex-col border-r border-gray-700">
+                        <div class="bg-gray-800 rounded-xl shadow-lg p-6 flex-grow flex flex-col h-full">
+                            <h2 class="text-xl font-bold mb-4 text-white">Montar Novo Pedido</h2>
+                            
+                            <!-- Seletores -->
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <select id="pdfSupplierSelect" class="w-full p-2 border rounded bg-gray-700 border-gray-600 text-white" placeholder="Selecione o fornecedor..."></select>
+                                <input id="orderProductSearch" type="text" placeholder="Pesquisar produto..." class="w-full p-2 border rounded bg-gray-700 border-gray-600 text-white">
+                            </div>
+
+                            <!-- Wrapper for Lists -->
+                            <div class="flex-grow flex flex-col min-h-0 space-y-4">
+                                <!-- Itens Disponíveis -->
+                                <div class="flex flex-col h-1/2 min-h-0">
+                                    <h3 class="font-semibold mb-2 text-gray-400 flex-shrink-0">Itens Disponíveis do Fornecedor</h3>
+                                    <div id="orderable-product-list" class="flex-1 overflow-y-auto bg-gray-900/50 rounded-lg p-2 space-y-2">
+                                        <p class="text-gray-500 text-center p-4">Selecione um fornecedor para ver os produtos.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Itens do Pedido Atual -->
+                                <div class="flex flex-col h-1/2 min-h-0">
+                                     <h3 class="font-semibold mb-2 text-gray-400 flex-shrink-0">Itens do Pedido Atual</h3>
+                                     <div id="orderItemsContainer" class="flex-1 overflow-y-auto bg-gray-900/50 rounded-lg p-4 flex flex-col space-y-2">
+                                        <p id="orderItemsPlaceholder" class="text-gray-500 text-center">Os itens do pedido aparecerão aqui...</p>
+                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- Rodapé: Pagamento e Ações -->
+                            <div class="mt-auto pt-6 border-t border-gray-700 space-y-4">
+                                <div class="flex flex-wrap items-end gap-4">
+                                    <!-- Payment Method -->
+                                    <div class="flex-1 min-w-[180px]">
+                                        <label for="paymentMethod" class="block text-sm font-medium mb-1">Forma de Pagamento</label>
+                                        <select id="paymentMethod" class="w-full p-2 border rounded bg-gray-700 border-gray-600 text-white">
+                                            <option value="vista">À Vista</option>
+                                            <option value="prazo">A Prazo</option>
+                                        </select>
+                                    </div>
+                                    <!-- Payment Term -->
+                                    <div id="payment-term-container" class="flex-1 min-w-[120px] hidden">
+                                        <label for="paymentTerm" class="block text-sm font-medium mb-1">Prazo (dias)</label>
+                                        <input id="paymentTerm" type="number" value="30" class="w-full p-2 border rounded bg-gray-700 border-gray-600 text-white">
+                                    </div>
+                                    <!-- PDF Toggle -->
+                                    <div class="flex items-center gap-3 pb-2">
+                                        <label for="simplified-pdf-toggle" class="text-sm">PDF Simplificado</label>
+                                        <input type="checkbox" id="simplified-pdf-toggle" class="toggle-checkbox hidden">
+                                        <label for="simplified-pdf-toggle" class="toggle-label relative w-10 h-5 bg-gray-600 rounded-full cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <!-- Coluna da Esquerda (Ação Secundária) -->
+                                    <div>
+                                        <button id="draft-pdf-btn" class="w-full py-3 px-4 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg shadow-md flex items-center justify-center">
+                                            <i class="fas fa-file-pdf mr-2"></i> Gerar PDF
+                                        </button>
+                                        <button id="cancel-edit-order-btn" type="button" class="w-full py-3 px-4 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg shadow-md hidden">
+                                            Cancelar Edição
+                                        </button>
+                                    </div>
+                                    <!-- Coluna da Direita (Ação Primária) -->
+                                    <button id="finalize-order-btn" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-md flex items-center justify-center">
+                                        <i class="fas fa-check-circle mr-2"></i> Finalizar Pedido
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Coluna da Direita: Pedidos Anteriores -->
+                    <div class="w-1/2 p-6 flex flex-col">
+                         <div class="bg-gray-800 rounded-xl shadow-lg p-6 flex-grow flex flex-col h-full">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-xl font-bold text-white">Pedidos Anteriores</h2>
+                                <input id="pastOrdersSearch" type="text" placeholder="Pesquisar pedidos..." class="w-64 p-2 border rounded bg-gray-700 border-gray-600 text-white">
+                            </div>
+                            <div id="past-orders-section" class="flex-1 overflow-y-auto space-y-3 pr-2">
+                                <!-- Pedidos anteriores serão inseridos aqui -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custos -->
+                <div id="custos" class="page-content hidden flex flex-wrap lg:flex-nowrap h-full">
+                    <aside class="w-full lg:w-96 bg-white dark:bg-gray-800 p-6 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 overflow-y-auto">
+                        <form id="cost-form" class="space-y-4">
+                            <h3 class="text-lg font-bold mb-4">Adicionar Novo Custo</h3>
+                            <div>
+                                <label for="cost-description" class="block text-sm font-medium mb-1">Descrição</label>
+                                <input id="cost-description" type="text" placeholder="Ex: Aluguel, Conta de Luz" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <div>
+                                <label for="cost-value" class="block text-sm font-medium mb-1">Valor (R$)</label>
+                                <input id="cost-value" type="number" step="0.01" placeholder="Ex: 150.00" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <div>
+                                <label for="cost-date" class="block text-sm font-medium mb-1">Data</label>
+                                <input id="cost-date" type="date" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+                            </div>
+                            <button type="submit" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-md flex items-center justify-center">
+                                Adicionar Custo
+                            </button>
+                        </form>
+                    </aside>
+                    <div class="flex-1 p-6 md:p-10 overflow-y-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-3xl font-bold">Custos Registrados</h2>
+                        </div>
+                        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-gray-50 dark:bg-gray-700/50 text-xs text-gray-700 dark:text-gray-300 uppercase">
+                                    <tr>
+                                        <th class="p-3">Data</th>
+                                        <th class="p-3">Descrição</th>
+                                        <th class="p-3 text-right">Valor</th>
+                                        <th class="p-3 text-center">Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="costs-table-body">
+                                    <!-- Linhas de custos serão inseridas aqui -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contador NF-e -->
+                <div id="nfe-contador" class="page-content hidden space-y-8 p-6 md:p-10">
+                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-purple-500/20 p-3 rounded-full"><i class="fas fa-file-invoice-dollar text-purple-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Faturamento (NF-e)</p>
+                                <p id="nfe-total-xml" class="text-2xl font-bold text-white">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-blue-500/20 p-3 rounded-full"><i class="fas fa-cash-register text-blue-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Faturamento (Sistema)</p>
+                                <p id="nfe-total-system" class="text-2xl font-bold text-white">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div id="nfe-diff-card" class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div id="nfe-diff-icon-bg" class="bg-gray-500/20 p-3 rounded-full"><i id="nfe-diff-icon" class="fas fa-equals text-gray-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Diferença</p>
+                                <p id="nfe-difference" class="text-2xl font-bold text-white">R$ 0,00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="bg-gray-800 p-6 rounded-xl shadow-md flex flex-col">
+                            <div>
+                                <h2 class="text-2xl font-bold mb-4">Carregar Ficheiros XML</h2>
+                                <div id="drop-zone" class="p-8 text-center rounded-lg cursor-pointer">
+                                    <input type="file" id="file-input" multiple accept=".xml" class="hidden">
+                                    <i class="fas fa-upload text-4xl text-gray-500 mb-4"></i>
+                                    <p class="text-gray-400">Arraste e solte os ficheiros XML aqui</p>
+                                    <p class="text-gray-500 text-sm mt-1">ou</p>
+                                    <p class="mt-2 text-indigo-400 font-semibold">Clique para selecionar</p>
+                                </div>
+                                <div class="flex justify-end mt-4">
+                                    <button id="nfe-clear-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2">
+                                        <i class="fas fa-trash-alt"></i> Apagar NF-e Salvas
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-6 flex-grow flex flex-col">
+                                <div class="flex justify-between items-center mb-2">
+                                    <h3 class="text-lg font-semibold text-gray-300">Console de Processamento</h3>
+                                    <button id="nfe-clear-log-btn" class="text-xs text-gray-400 hover:text-white flex items-center gap-1">
+                                        <i class="fas fa-ban"></i> Limpar Console
+                                    </button>
+                                </div>
+                                <div id="nfe-console-log" class="bg-gray-900 rounded-lg p-3 flex-grow overflow-y-auto font-mono text-sm space-y-1">
+                                    </div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-800 p-6 rounded-xl shadow-md flex flex-col">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-2xl font-bold">Ficheiros Processados (<span id="nfe-file-count">0</span>)</h2>
+                                 <div class="relative">
+                                    <input type="text" id="nfe-search-input" placeholder="Pesquisar..." class="bg-gray-700 border border-gray-600 rounded-lg py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64">
+                                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                                </div>
+                            </div>
+                            <div id="nfe-file-list" class="space-y-2 flex-grow overflow-y-auto pr-2">
+                                <p id="nfe-placeholder" class="text-gray-500 text-center p-4">Nenhum ficheiro carregado.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Calculadora -->
+                <div id="calculadora" class="page-content hidden p-6 md:p-10">
+                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-7xl mx-auto">
+                        <!-- Simulation Form -->
+                        <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md">
+                            <h2 class="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Simulador de Venda</h2>
+                            <form id="simulation-form" class="space-y-4">
+                                 <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 space-y-3">
+                                    <div class="flex justify-between items-center">
+                                         <p class="text-sm text-gray-500 dark:text-gray-400">Item Selecionado:</p>
+                                         <p id="selected-sim-product-name" class="font-bold text-right text-gray-900 dark:text-white">Manual</p>
+                                    </div>
+                                    <div class="relative">
+                                    <input type="text" id="simProductSearch" placeholder="Pesquisar produto para carregar dados..." class="w-full p-2 border rounded-lg bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 pr-8">
+                                    <button type="button" class="clear-search-btn absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white hidden"><i class="fas fa-times-circle"></i></button>
+                                    </div>
+                                    <div id="sim-product-list" class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                                        <p class="text-center text-gray-500 dark:text-gray-400">A carregar produtos...</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label for="simSalePrice" class="block text-sm font-medium text-gray-500 dark:text-gray-300">Preço de Venda (R$)</label>
+                                        <input type="number" id="simSalePrice" placeholder="200.00" step="0.01" class="w-full p-3 border rounded-lg bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 mt-1">
+                                    </div>
+                                     <div>
+                                        <label for="simBaseCost" class="block text-sm font-medium text-gray-500 dark:text-gray-300">Custo Base (R$)</label>
+                                        <input type="number" id="simBaseCost" placeholder="100.00" step="0.01" class="w-full p-3 border rounded-lg bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 mt-1">
+                                    </div>
+                                </div>
+                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label for="simQuantity" class="block text-sm font-medium text-gray-500 dark:text-gray-300">Quantidade</label>
+                                        <input type="number" id="simQuantity" value="1" min="1" class="w-full p-3 border rounded-lg bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 mt-1">
+                                    </div>
+                                     <div>
+                                        <label for="simDiscount" class="block text-sm font-medium text-gray-500 dark:text-gray-300">Desconto (%)</label>
+                                        <input type="number" id="simDiscount" placeholder="0" step="0.01" class="w-full p-3 border rounded-lg bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 mt-1">
+                                    </div>
+                                </div>
+                                <div class="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Incluir no Cálculo:</h3>
+                                        <button type="button" id="open-sim-settings-btn" class="text-gray-500 dark:text-gray-400 hover:text-indigo-500"><i class="fas fa-cog text-lg"></i></button>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <label for="simIncludeIPI" class="text-gray-800 dark:text-gray-300">Imposto IPI (<span id="simIpiPercent">0</span>%)</label>
+                                        <input type="checkbox" id="simIncludeIPI" class="toggle-checkbox hidden" checked>
+                                        <label for="simIncludeIPI" class="toggle-label relative w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full cursor-pointer"></label>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <label for="simIncludeICMS" class="text-gray-800 dark:text-gray-300">Imposto ICMS (<span id="simIcmsPercent">0</span>%)</label>
+                                         <input type="checkbox" id="simIncludeICMS" class="toggle-checkbox hidden" checked>
+                                         <label for="simIncludeICMS" class="toggle-label relative w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full cursor-pointer"></label>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <label for="simIncludePlatformFee" class="text-gray-800 dark:text-gray-300">Taxa da Plataforma (<span id="simPlatformPercent">0</span>%)</label>
+                                         <input type="checkbox" id="simIncludePlatformFee" class="toggle-checkbox hidden" checked>
+                                         <label for="simIncludePlatformFee" class="toggle-label relative w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full cursor-pointer"></label>
+                                    </div>
+                                     <div class="flex items-center justify-between">
+                                        <label for="simIncludeFixedFee" class="text-gray-800 dark:text-gray-300">Taxa Fixa (<span id="simFixedFeeValue">R$ 0,00</span>)</label>
+                                         <input type="checkbox" id="simIncludeFixedFee" class="toggle-checkbox hidden" checked>
+                                         <label for="simIncludeFixedFee" class="toggle-label relative w-12 h-6 bg-gray-300 dark:bg-gray-600 rounded-full cursor-pointer"></label>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <!-- Simulation Results -->
+                        <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md">
+                             <h2 class="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Resultado da Simulação</h2>
+                             <div id="simulation-results" class="space-y-3 font-mono">
+                                <div class="flex justify-between p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50"><span>Receita Bruta:</span> <span id="simResultRevenue">R$ 0,00</span></div>
+                                <div class="flex justify-between p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50 text-red-500 dark:text-red-400"><span>Custo Total:</span> <span id="simResultCost">R$ 0,00</span></div>
+                                <div class="flex justify-between p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50"><span>Lucro Bruto:</span> <span id="simResultGrossProfit">R$ 0,00</span></div>
+                                <div class="flex justify-between p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50 text-red-500 dark:text-red-400"><span>Impostos Totais:</span> <span id="simResultTaxes">R$ 0,00</span></div>
+                                <div class="flex justify-between p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50 text-red-500 dark:text-red-400"><span>Taxas Totais:</span> <span id="simResultFees">R$ 0,00</span></div>
+                                <div class="flex justify-between p-4 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 text-lg font-bold mt-4"><span>Lucro Líquido:</span> <span id="simResultNetProfit">R$ 0,00</span></div>
+                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Insights -->
+                <div id="insights" class="page-content hidden p-6 md:p-10 text-white">
+                    <div class="bg-gray-800 p-4 rounded-xl shadow-md mb-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+                        <div class="flex items-center gap-4">
+                            <label class="text-sm font-semibold">Analisar Período:</label>
+                            <div class="relative">
+                                <button id="insights-filter-btn" class="bg-gray-700 border border-gray-600 text-slate-200 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-gray-600 flex items-center w-40 justify-center">
+                                    <span id="insights-filter-label" class="flex-1 text-left">Este Mês</span>
+                                    <i class="fas fa-chevron-down ml-2 text-xs"></i>
+                                </button>
+                                <div id="insights-filter-dropdown" class="absolute right-0 mt-2 w-48 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-20 hidden">
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="all">Todos</a>
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="today">Hoje</a>
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="this_month">Este Mês</a>
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="last_month">Mês Anterior</a>
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="this_year">Este Ano</a>
+                                    <a href="#" class="insights-filter-option block px-4 py-2 text-sm text-slate-200 hover:bg-gray-700" data-period="custom">Personalizado...</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="insights-custom-date-range" class="hidden items-center gap-4">
+                             <input type="date" id="insights-date-from" class="bg-gray-700 border border-gray-600 text-slate-200 text-sm rounded-lg p-2.5">
+                             <span class="text-gray-400">até</span>
+                             <input type="date" id="insights-date-to" class="bg-gray-700 border border-gray-600 text-slate-200 text-sm rounded-lg p-2.5">
+                             <button id="insights-apply-custom-date" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg">Analisar</button>
+                        </div>
+                    </div>
+
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-blue-500/20 p-3 rounded-full"><i class="fas fa-calendar-day text-blue-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Lucro do Dia</p>
+                                <p id="insights-daily-profit" class="text-2xl font-bold">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-green-500/20 p-3 rounded-full"><i class="fas fa-piggy-bank text-green-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Lucro Total</p>
+                                <p id="insights-total-profit" class="text-2xl font-bold">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-indigo-500/20 p-3 rounded-full"><i class="fas fa-hand-holding-dollar text-indigo-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Faturamento</p>
+                                <p id="insights-total-revenue" class="text-2xl font-bold">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-orange-500/20 p-3 rounded-full"><i class="fas fa-box-open text-orange-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Itens Vendidos</p>
+                                <p id="insights-total-items" class="text-2xl font-bold">0</p>
+                            </div>
+                        </div>
+                         <div class="bg-gray-700 p-5 rounded-xl flex items-center gap-4">
+                            <div class="bg-red-500/20 p-3 rounded-full"><i class="fas fa-file-invoice-dollar text-red-400 text-2xl"></i></div>
+                            <div>
+                                <p class="text-gray-400 text-sm">Total ICMS</p>
+                                <p id="insights-total-icms" class="text-2xl font-bold">R$ 0,00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main content grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Calendar (takes 2 columns on large screens) -->
+                        <div id="calendar-container" class="bg-gray-800 p-6 rounded-xl shadow-md lg:col-span-2">
+                            <div class="flex justify-between items-center cursor-pointer" id="calendar-header">
+                                <h2 id="calendar-title" class="text-2xl font-bold">Outubro de 2025</h2>
+                                <button id="toggle-calendar-btn" class="text-gray-400 hover:text-white text-xl p-2">
+                                    <i class="fas fa-chevron-up transform transition-transform"></i>
+                                </button>
+                            </div>
+                            <div id="monthly-calendar-view" class="mt-4 transition-all duration-500">
+                               <!-- O calendário será gerado pelo JS aqui -->
+                            </div>
+                        </div>
+
+                        <!-- Top Selling Products -->
+                        <div class="bg-gray-800 p-6 rounded-xl shadow-md">
+                            <h2 class="text-xl font-bold mb-4">Ranking de Produtos</h2>
+                            <div id="top-products-list" class="space-y-2 max-h-[65vh] overflow-y-auto pr-2">
+                                <!-- Product items will be rendered here by JS -->
+                                <p class="text-gray-500">A calcular...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+    
+    <!-- Modals -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden"></div>
+    
+    <div id="company-info-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <form id="company-info-form" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-lg space-y-4">
+            <h3 class="text-xl font-bold">Informações da Empresa</h3>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Estes dados aparecerão no cabeçalho dos seus PDFs.</p>
+            <div>
+                <label for="company-razao-social" class="block text-sm font-medium mb-1">Razão Social</label>
+                <input id="company-razao-social" type="text" placeholder="Sua Empresa LTDA" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div>
+                <label for="company-cnpj" class="block text-sm font-medium mb-1">CNPJ</label>
+                <input id="company-cnpj" type="text" placeholder="00.000.000/0001-00" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div>
+                <label for="company-endereco" class="block text-sm font-medium mb-1">Endereço</label>
+                <input id="company-endereco" type="text" placeholder="Rua Exemplo, 123, Cidade - UF" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div>
+                <label for="company-contato" class="block text-sm font-medium mb-1">Contato (Telefone/Email)</label>
+                <input id="company-contato" type="text" placeholder="(00) 12345-6789" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div class="flex justify-end gap-4 pt-2">
+                <button type="button" class="modal-cancel-btn px-4 py-2 rounded">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Salvar Informações</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="logo-url-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <form id="logo-url-form" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-md space-y-4">
+            <h3 class="text-xl font-bold">Alterar Logótipo da Empresa</h3>
+            <p class="text-sm text-slate-500 dark:text-gray-400">Cole o URL de uma imagem para usar como seu novo logótipo.</p>
+            <input id="logo-url-input" type="url" placeholder="https://exemplo.com/seu-logotipo.png" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600" required>
+            <div class="flex justify-end gap-4">
+                <button type="button" class="modal-cancel-btn px-4 py-2 rounded">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Salvar</button>
+            </div>
+        </form>
+    </div>
+    
+    <div id="sales-settings-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <form id="sales-settings-form" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-md space-y-4">
+            <h3 class="text-xl font-bold">Configurações Gerais de Vendas</h3>
+            
+            <div class="space-y-3">
+                <div>
+                    <label for="sales-tax-percentage" class="block text-sm font-medium mb-1">ICMS Unificado (%)</label>
+                    <input id="sales-tax-percentage" type="number" step="0.01" placeholder="Ex: 5.5" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                </div>
+                <div>
+                    <label for="sales-ipi-percentage" class="block text-sm font-medium mb-1">IPI Padrão (%) (Apenas para Simulação)</label>
+                    <input id="sales-ipi-percentage" type="number" step="0.01" placeholder="Ex: 5.0" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                </div>
+                <div>
+                    <label for="sales-fixed-fee" class="block text-sm font-medium mb-1">Taxa Fixa Padrão (R$) (Apenas para Simulação)</label>
+                    <input id="sales-fixed-fee" type="number" step="0.01" placeholder="Ex: 4.00" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                </div>
+            </div>
+
+            <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
+                <h4 class="text-lg font-semibold mb-2">Plataformas de Venda</h4>
+                <div id="platforms-container" class="space-y-2 max-h-40 overflow-y-auto pr-2">
+                    <!-- Plataformas serão listadas aqui -->
+                </div>
+                <div class="flex gap-2 mt-2">
+                    <input id="new-platform-name" type="text" placeholder="Nome da Plataforma" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                    <input id="new-platform-fee" type="number" step="0.01" placeholder="Taxa (%)" class="w-24 p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                    <button type="button" id="add-platform-btn" class="px-3 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-4 pt-2">
+                <button type="button" class="modal-cancel-btn px-4 py-2 rounded">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Salvar</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Modal de Configurações de Impostos de Produtos -->
+    <div id="product-tax-settings-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <form id="product-tax-settings-form" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-md space-y-4">
+            <h3 class="text-xl font-bold">Configurações de Impostos Padrão</h3>
+            <div>
+                <label for="setting-ipi-percentage" class="block text-sm font-medium mb-1">IPI Padrão (%)</label>
+                <input id="setting-ipi-percentage" type="number" step="0.01" placeholder="Ex: 5.0" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div>
+                <label for="setting-icms-percentage" class="block text-sm font-medium mb-1">ICMS Padrão (%)</label>
+                <input id="setting-icms-percentage" type="number" step="0.01" placeholder="Ex: 18.0" class="w-full p-2 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+            </div>
+            <div class="flex justify-end gap-4 pt-2">
+                <button type="button" class="modal-cancel-btn px-4 py-2 rounded">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Salvar</button>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Modal de Variações -->
+    <div id="variations-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-3xl space-y-6">
+            <h3 class="text-2xl font-bold">Gerir Variações</h3>
+            <form id="variation-form" class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
+                <input type="hidden" id="editing-variation-index">
+                <input id="variation-color" type="text" placeholder="Cor (ex: Azul)" class="w-full p-3 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600 col-span-5 sm:col-span-1">
+                <input id="variation-sku" type="text" placeholder="SKU (opcional)" class="w-full p-3 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600 col-span-5 sm:col-span-1">
+                <input id="variation-image-url" type="text" placeholder="URL da Imagem" class="w-full p-3 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600 col-span-5 sm:col-span-1">
+                <input id="variation-stock" type="number" placeholder="Estoque" class="w-full p-3 border rounded bg-gray-50 dark:bg-gray-700 dark:border-gray-600 col-span-5 sm:col-span-1">
+                <button type="submit" id="add-variation-btn" class="w-full py-3 px-4 bg-green-500 text-white font-semibold rounded-lg hover:bg-green-600 text-lg col-span-5 sm:col-span-1">Adicionar</button>
+            </form>
+            
+             <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
+                <h4 class="text-lg font-semibold mb-2">Variações Adicionadas</h4>
+                <div id="variations-list" class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                     <p class="text-gray-500">Nenhuma variação adicionada.</p>
+                </div>
+            </div>
+            <div class="flex justify-end pt-4">
+                <button type="button" id="conclude-variations-btn" class="px-8 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Concluir</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Fornecedores -->
+    <div id="suppliers-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-lg space-y-6">
+            <h3 class="text-2xl font-bold">Gerir Fornecedores</h3>
+            <form id="add-supplier-form" class="flex gap-2">
+                <input id="new-supplier-name" type="text" placeholder="Nome do Novo Fornecedor" class="w-full p-3 border rounded bg-gray-700 border-gray-600">
+                <button type="submit" class="p-3 bg-indigo-500 text-white rounded hover:bg-indigo-600"><i class="fas fa-plus"></i></button>
+            </form>
+            <div class="border-t border-gray-700 pt-4">
+                <h4 class="text-lg font-semibold mb-2">Fornecedores Adicionados</h4>
+                <div id="suppliers-list" class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                    <p class="text-gray-500">Nenhum fornecedor adicionado.</p>
+                </div>
+            </div>
+             <div class="flex justify-end pt-4">
+                <button type="button" class="modal-cancel-btn px-8 py-2 bg-gray-600 text-white font-semibold rounded-lg hover:bg-gray-700">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="confirmation-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-sm text-center">
+            <p id="confirmation-message" class="mb-4">Tem a certeza?</p>
+            <div class="flex justify-center gap-4">
+                <button id="cancel-action-btn" class="modal-cancel-btn px-4 py-2 rounded">Cancelar</button>
+                <button id="confirm-action-btn" class="px-4 py-2 text-white rounded bg-red-600 hover:bg-red-700">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação de Importação -->
+    <div id="import-confirmation-modal" class="modal fixed inset-0 z-50 items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-md text-center">
+            <h3 class="text-xl font-bold mb-4">Importar Produtos</h3>
+            <p id="import-confirmation-message" class="text-gray-300 mb-6">Ficheiro pronto. Como deseja importar os produtos?</p>
+            <div class="flex flex-col gap-4">
+                <button id="import-action-add" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 w-full">Adicionar ao stock existente</button>
+                <button id="import-action-replace" class="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 w-full">Substituir stock atual</button>
+                <button id="import-action-cancel" class="modal-cancel-btn px-6 py-2 bg-gray-600 rounded-lg hover:bg-gray-500 w-full mt-2">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="import-file-input" class="hidden" accept=".json">
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>
